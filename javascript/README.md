@@ -14,8 +14,8 @@ The application allows tracking of pets health indicators and consist of three p
 
 Prerequisites:
 
-- [NodeJS](https://nodejs.org/en/) tested with v17.0.1
-- [NPM](https://www.npmjs.com/) tested with v8.1.0
+- [NodeJS](https://nodejs.org/en/) tested with v18+
+- [NPM](https://www.npmjs.com/)
 - [docker](https://www.docker.com/)
 - [docker-compose](https://docs.docker.com/compose/)
 
@@ -41,7 +41,7 @@ To execute nodetool:
 
 Shell:
 
-    $ docker exec -it carepet-scylla1 shell
+    $ docker exec -it carepet-scylla1 bash
 
 You can inspect any node by means of the `docker inspect` command
 as follows. for example:
@@ -56,6 +56,10 @@ To initialize database execute:
 
     $ NODE1=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' carepet-scylla1)
     $ npm run migrate -- --hosts $NODE1
+
+When connecting to **ScyllaDB Cloud**, also pass `--datacenter` with the data center name shown in your cluster (e.g. `AWS_US_EAST_1`):
+
+    $ npm run migrate -- --hosts <node-ip> --username <username> --password <password> --datacenter <datacenter>
 
 Expected output:
 

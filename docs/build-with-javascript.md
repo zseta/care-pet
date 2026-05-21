@@ -16,25 +16,24 @@ The project is structured as follows:
 
 The code package structure is as follows:
 
-| Name         | Purpose                             |
-| ------------ | ----------------------------------- |
-| /            | web application backend             |
-| /api         | API spec                            |
-| /cmd         | applications executables            |
-| /cmd/migrate | install database schema             |
-| /cmd/sensor  | Simulates the pet's collar          |
-| /config      | database configuration              |
-| /db          | database handlers (gocql/x)         |
-| /db/cql      | database schema                     |
-| /handler     | REST API handlers                   |
-| /model       | application models and ORM metadata |
+| Name             | Purpose                                             |
+| ---------------- | --------------------------------------------------- |
+| /src             | web application backend and common application code |
+| /src/api         | REST API route handlers                             |
+| /src/cmd         | sub-application entry points                        |
+| /src/cmd/migrate | installs the database schema                        |
+| /src/cmd/sensor  | simulates the pet collar                            |
+| /src/config.js   | CLI / database configuration                        |
+| /src/db.js       | database connection utilities                       |
+| /src/cql         | CQL schema files                                    |
+| /src/model.js    | application models                                  |
 
 ### Quick Start
 
 Prerequisites:
 
-- [NodeJS](https://nodejs.org/en/) tested with v17.0.1
-- [NPM](https://www.npmjs.com/) tested with v8.1.0
+- [NodeJS](https://nodejs.org/en/) tested with v18+
+- [NPM](https://www.npmjs.com/)
 - [docker](https://www.docker.com/) (not required if you use Scylla Cloud)
 - [docker-compose](https://docs.docker.com/compose/) (not required if you use Scylla Cloud)
 
@@ -89,20 +88,21 @@ docker exec -it carepet-scylla1 cqlsh
 
 #### Using Scylla Cloud
 
-If you are using Scylla Cloud, use the the following command to run the `migrate` service:
+If you are using Scylla Cloud, use the following command to run the `migrate` service:
 
 ```
-npm run migrate -- --hosts [NODE-IP] --username [USERNAME] --password[PASSWORD]
+npm run migrate -- --hosts [NODE-IP] --username [USERNAME] --password [PASSWORD] --datacenter [DATACENTER]
 ```
 
-Replace the NODE-IP, USERNAME, and PASSWORD with the information provided in your cluster on https://cloud.scylladb.com.
-
-### Output
+Replace NODE-IP, USERNAME, PASSWORD, and DATACENTER with the information provided in your cluster on https://cloud.scylladb.com. The datacenter name looks like `AWS_US_EAST_1`.
 
 Expected output:
 ```
-2020/08/06 16:43:01 Bootstrap database...
-2020/08/06 16:43:13 Keyspace metadata = {Name:carepet DurableWrites:true StrategyClass:org.apache.cassandra.locator.NetworkTopologyStrategy StrategyOptions:map[datacenter1:3] Tables:map[gocqlx_migrate:0xc00016ca80 measurement:0xc00016cbb0 owner:0xc00016cce0 pet:0xc00016ce10 sensor:0xc00016cf40 sensor_avg:0xc00016d070] Functions:map[] Aggregates:map[] Types:map[] Indexes:map[] Views:map[]}
+info: Bootstrapping database...
+info: Creating keyspace...
+info: Keyspace created
+info: Migrating database...
+info: Database migrated
 ```
 
 You can check the database structure with:
@@ -113,7 +113,7 @@ Note: use `-u [USERNAME]` and `-p [PASSWORD]` if you are using Scylla Cloud.
 
 Once you connect to cqlsh, run the following commands:
 
-#. Run `DESCRIBE KEYSPACES`.
+1. Run `DESCRIBE KEYSPACES`.
 
 Expected output: 
 ```
@@ -121,48 +121,48 @@ carepet  system_schema  system_auth  system  system_distributed  system_traces
 ```
 then, 
 ```
- carepet;
+USE carepet;
 DESCRIBE TABLES
 ```
 Expected output: 
 
-`pet  sensor_avg  gocqlx_migrate  measurement  owner  sensor`
+`pet  sensor_avg  measurement  owner  sensor`
 
-#. Run `DESCRIBE TABLE pet`.
+2. Run `DESCRIBE TABLE pet`.
 
 Expected output:
 ```
 CREATE TABLE carepet.pet (
-       owner_id uuid,
-       pet_id uuid,
-       address text,
-       age int,
-       breed text,
-       chip_id text,
-       color text,
-       gender text,
-       name text,
-       species text,
-       weight float,
-       PRIMARY KEY (owner_id, pet_id)  
-   ) WITH CLUSTERING ORDER BY (pet_id ASC)
-       AND bloom_filter_fp_chance = 0.01
-       AND caching = {'keys': 'ALL', 'rows_per_partition': 'ALL'}
-       AND comment = ''
-       AND compaction = {'class': 'SizeTieredCompactionStrategy'}
-       AND compression = {'sstable_compression': 'org.apache.cassandra.io.compress.LZ4Compressor'}
-       AND crc_check_chance = 1.0
-       AND dclocal_read_repair_chance = 0.1
-       AND default_time_to_live = 0
-       AND gc_grace_seconds = 864000
-       AND max_index_interval = 2048
-       AND memtable_flush_period_in_ms = 0
-       AND min_index_interval = 128
-       AND read_repair_chance = 0.0
-       AND speculative_retry = '99.0PERCENTILE';
+    owner_id uuid,
+    pet_id uuid,
+    address text,
+    age int,
+    breed text,
+    chip_id text,
+    color text,
+    gender text,
+    name text,
+    species text,
+    weight float,
+    PRIMARY KEY (owner_id, pet_id)
+) WITH CLUSTERING ORDER BY (pet_id ASC)
+    AND bloom_filter_fp_chance = 0.01
+    AND caching = {'keys': 'ALL', 'rows_per_partition': 'ALL'}
+    AND comment = ''
+    AND compaction = {'class': 'SizeTieredCompactionStrategy'}
+    AND compression = {'sstable_compression': 'org.apache.cassandra.io.compress.LZ4Compressor'}
+    AND crc_check_chance = 1.0
+    AND dclocal_read_repair_chance = 0.1
+    AND default_time_to_live = 0
+    AND gc_grace_seconds = 864000
+    AND max_index_interval = 2048
+    AND memtable_flush_period_in_ms = 0
+    AND min_index_interval = 128
+    AND read_repair_chance = 0.0
+    AND speculative_retry = '99.0PERCENTILE';
 ```
 
-#. Run `exit` to exit the cqlsh.
+3. Run `exit` to exit the cqlsh.
 
 #### migrate/index.js
 
@@ -200,15 +200,24 @@ The `getClient` function takes the options as a parameter and creates a new sess
 // src/db.js
 
 async function getClient(config, keyspace) {
-  const client = new cassandra.Client({
+  const options = {
     contactPoints: config.hosts,
     authProvider: new cassandra.auth.PlainTextAuthProvider(
-      config.username,
-      config.password
+      config.username || '',
+      config.password || ''
     ),
-    localDataCenter: 'datacenter1',
     keyspace,
-  });
+  };
+
+  if (config.datacenter) {
+    options.localDataCenter = config.datacenter;
+  } else {
+    options.policies = {
+      loadBalancing: new cassandra.policies.loadBalancing.RoundRobinPolicy(),
+    };
+  }
+
+  const client = new cassandra.Client(options);
 
   await client.connect();
 
@@ -301,18 +310,17 @@ npm run sensor -- --hosts $NODE1 --measure 5s --buffer-interval 1m
 
 #### Using Scylla Cloud
 ```
-npm run sensor -- --hosts [NODE-IP] --username [USERNAME] --password [PASSWORD] --measure 5s --buffer-interval 1m
+npm run sensor -- --hosts [NODE-IP] --username [USERNAME] --password [PASSWORD] --datacenter [DATACENTER] --measure 5s --buffer-interval 1m
 ```
-Replace the NODE-IP, USERNAME, and PASSWORD with the information provided in your cluster on https://cloud.scylladb.com.
+Replace NODE-IP, USERNAME, PASSWORD, and DATACENTER with the information provided in your cluster on https://cloud.scylladb.com.
 
 Expected output:
 ```
-2020/08/06 16:44:33 Welcome to the Pet collar simulator
-2020/08/06 16:44:33 New owner # 9b20764b-f947-45bb-a020-bf6d02cc2224
-2020/08/06 16:44:33 New pet # f3a836c7-ec64-44c3-b66f-0abe9ad2befd
-2020/08/06 16:44:33 sensor # 48212af8-afff-43ea-9240-c0e5458d82c1 type L new measure 51.360596 ts 2020-08-06T16:44:33+02:00
-2020/08/06 16:44:33 sensor # 2ff06ffb-ecad-4c55-be78-0a3d413231d9 type R new measure 36 ts 2020-08-06T16:44:33+02:00
-2020/08/06 16:44:33 sensor # 821588e0-840d-48c6-b9c9-7d1045e0f38c type L new measure 26.380281 ts 2020-08-06T16:44:33+02:00
+info: Welcome to the Pet collar simulator
+info: New owner # 9b20764b-f947-45bb-a020-bf6d02cc2224
+info: New pet # f3a836c7-ec64-44c3-b66f-0abe9ad2befd
+info: New sensor # 48212af8-afff-43ea-9240-c0e5458d82c1
+info: sensor # 48212af8-afff-43ea-9240-c0e5458d82c1 type L new measure 51.360596 ts 2020-08-06T16:44:33.000Z
 ...
 ```
 
@@ -321,7 +329,7 @@ The above command executes `cmd/sensor/index.js` and takes the following as argu
 -   `hosts` : the IP address of the ScyllaDB node.
 -   `username`: when Password Authentication enabled
 -   `password`: when Password Authentication enabled
--   `measure`: the interval between to sensor measures.
+-   `measure`: the interval between two sensor measures.
 -   `buffer-interval`: the interval between two database queries.
 
 ```
@@ -444,13 +452,13 @@ npm run dev -- --hosts $NODE1
 
 #### Using Scylla Cloud
 ```
-npm run dev -- --hosts [NODE-IP] --username [USERNAME] --password [PASSWORD]
+npm run dev -- --hosts [NODE-IP] --username [USERNAME] --password [PASSWORD] --datacenter [DATACENTER]
 ```
 
 Expected output:
 
 ```
-2020/08/06 16:45:58 Serving care pet at http://127.0.0.1:8000
+info: Care-pet server started on port 8000!
 ```
 
 The `src/index.js` main function mounts the api on `/api` and defines the routes.
@@ -489,18 +497,17 @@ Expected output:
     > Host: 127.0.0.1:8000
     > User-Agent: curl/7.71.1
     > Accept: */*
-    > 
+    >
     * Mark bundle as not supporting multiuse
     < HTTP/1.1 404 Not Found
-    < Content-Type: application/json
+    < Content-Type: application/json; charset=utf-8
     < Date: Thu, 06 Aug 2020 14:47:41 GMT
-    < Content-Length: 45
-    < Connection: close
-    < 
+    < Connection: keep-alive
+    <
     * Closing connection 0
-    {"code":404,"message":"path / was not found"}
+    {"message":"Not Found"}
 
-The JSON with the 404 at the end indicates expected behavior.
+The JSON 404 response at the end indicates expected behavior — the root path has no handler.
 To read an owner's data use the previously saved owner_id as follows:
 
 `curl -v http://127.0.0.1:8000/api/owner/{owner_id}`
@@ -527,7 +534,7 @@ Expected output:
 
 To list each pet's sensor, run:
 
-`curl -v curl -v http://127.0.0.1:8000/api/pet/{pet_id}/sensors`
+`curl http://127.0.0.1:8000/api/pet/{pet_id}/sensors`
 
 For example:
 

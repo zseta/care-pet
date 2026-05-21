@@ -3,15 +3,26 @@ const cassandra = require('cassandra-driver');
 const KEYSPACE = 'carepet';
 
 async function getClient(config, keyspace) {
-    const client = new cassandra.Client({
+    const options = {
         contactPoints: config.hosts,
         authProvider: new cassandra.auth.PlainTextAuthProvider(
-            config.username,
-            config.password
+            config.username || '',
+            config.password || ''
         ),
-        localDataCenter: config.datacenter,
         keyspace,
-    });
+    };
+
+    if (config.datacenter) {
+        options.localDataCenter = config.datacenter;
+    } else {
+        // Fall back to round-robin when no data center is specified so that the
+        // driver does not require localDataCenter.
+        options.policies = {
+            loadBalancing: new cassandra.policies.loadBalancing.RoundRobinPolicy(),
+        };
+    }
+
+    const client = new cassandra.Client(options);
 
     await client.connect();
 

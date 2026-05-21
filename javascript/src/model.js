@@ -122,7 +122,7 @@ function randomSensorType() {
     case 3:
       return 'R';
     default:
-      throw new Exception('Unknown sensor type');
+      throw new Error('Unknown sensor type');
   }
 }
 
