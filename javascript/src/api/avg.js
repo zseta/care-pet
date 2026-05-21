@@ -45,7 +45,6 @@ async function aggregate(client, id, date, avg) {
         id,
         [...grouped],
         avg.length,
-        startDate,
         date,
         now
     );
@@ -54,7 +53,7 @@ async function aggregate(client, id, date, avg) {
 
 async function loadData(client, id, startDate, endDate) {
     const { rows } = await client.execute(
-        `SELECT ts, value FROM ${Measure.table} WHERE sensor_id = ? AND ts >= ? AND ts <= ?`,
+        `SELECT ts, value FROM ${Measure.tableName} WHERE sensor_id = ? AND ts >= ? AND ts <= ?`,
         [id, startDate.toDate(), endDate.toDate()]
     );
 

@@ -1,4 +1,3 @@
-const { setrlimit } = require('posix');
 const parseDuration = require('parse-duration');
 
 const config = require('../../config');
@@ -8,6 +7,15 @@ const { work } = require('./worker');
 const { start } = require('./pets');
 
 const log = require('../../logger');
+
+// posix is an optional native module used to raise the open file limit.
+// It may not be available on all platforms; failure here is non-fatal.
+let setrlimit = () => {};
+try {
+  ({ setrlimit } = require('posix'));
+} catch (_) {
+  log.debug('posix module not available; skipping file descriptor limit increase');
+}
 
 async function main() {
   const options = cli(config('loadtest'))
